@@ -25,29 +25,56 @@ DSH 内核本身每步会给模型盖一个绝对时间戳（`Time sampled while
 
 插件是 profile 的一个 bundle：`profile/package.json` 的 `dsh.profile.bundles` 引入包名，包自带的 `cordis.patch.yml` 把插件行插进加载树。
 
-> ⚠️ 安装路径必须是 **ASCII**（例如 `D:\dsh-home\plugins-local\dsh-plugin-clock`）。pnpm/命令行链路会把中文路径错误转码，这是本机已踩过的坑。
+**路径一律从 `DSH_HOME` 推导，不要写死。** DSH 的数据目录就是 `DSH_HOME`，未设置时默认 `~/.dsh`（Windows 上是 `C:\Users\<你>\.dsh`）：
+
+| 用途 | 路径 |
+| --- | --- |
+| 本地插件目录 | `$DSH_HOME/plugins-local/` |
+| profile 目录 | `$DSH_HOME/profiles/<profile>/`（Desktop 版是 `desktop`） |
+| 本插件安装位置 | `$DSH_HOME/plugins-local/dsh-plugin-clock` |
+
+> ⚠️ 安装目录不要含中文或空格：pnpm 与 Windows 命令行链路会把非 ASCII 路径错误转码。如果 `DSH_HOME` 本身含中文（例如用户名是中文），请换一个纯 ASCII 目录并设置 `DSH_HOME` 指向它。源码目录放在哪里都可以。
 
 ### 方式一：图形界面（推荐）
 
 1. 打开 DSH 侧边栏的**插件**页；
-2. 在安装输入框填入插件目录的绝对路径；
+2. 在安装输入框填入插件目录的绝对路径（`$DSH_HOME/plugins-local/dsh-plugin-clock`，或你 clone 下来的源码目录）；
 3. 装好后默认启用；纯 Host 端插件在新会话里立即出现在工具列表中。
 
-### 方式二：手工
+### 方式二：手工（PowerShell）
 
 ```powershell
-# 1) 备份 profile 清单
-copy "D:\dsh-home\profiles\desktop\package.json" "D:\dsh-home\profiles\desktop\package.json.bak-clock"
-copy "D:\dsh-home\profiles\desktop\pnpm-lock.yaml" "D:\dsh-home\profiles\desktop\pnpm-lock.yaml.bak-clock"
+# 0) 路径全部由 DSH_HOME 推导
+$DshHome   = if ($env:DSH_HOME) { $env:DSH_HOME } else { Join-Path $HOME ".dsh" }
+$Profile   = Join-Path $DshHome "profiles\desktop"
+$PluginDir = Join-Path $DshHome "plugins-local\dsh-plugin-clock"
 
-# 2) 拷到 ASCII 路径（源码目录可以是中文路径，安装目录不能）
-robocopy "<插件源码目录>" "D:\dsh-home\plugins-local\dsh-plugin-clock" /E /XD node_modules .git test
+# 1) 备份 profile 清单
+Copy-Item "$Profile\package.json" "$Profile\package.json.bak-clock"
+Copy-Item "$Profile\pnpm-lock.yaml" "$Profile\pnpm-lock.yaml.bak-clock"
+
+# 2) 拷到安装目录（源码目录可以是中文路径，安装目录不能）
+robocopy "<插件源码目录>" $PluginDir /E /XD node_modules .git test
 
 # 3) 装进 profile
-pnpm --dir "D:\dsh-home\profiles\desktop" add "file:D:/dsh-home/plugins-local/dsh-plugin-clock"
+pnpm --dir $Profile add ("file:" + ($PluginDir -replace "\\","/"))
 
 # 4) 把 bundle 名写进 profile 清单（幂等，只追加 bundles）
-node "D:\dsh-home\plugins-local\dsh-plugin-clock\scripts\install-bundle-entry.mjs" "D:\dsh-home\profiles\desktop\package.json"
+node (Join-Path $PluginDir "scripts\install-bundle-entry.mjs") (Join-Path $Profile "package.json")
+```
+
+bash 下等价写法：
+
+```bash
+DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
+PROFILE="$DSH_HOME/profiles/desktop"
+PLUGIN="$DSH_HOME/plugins-local/dsh-plugin-clock"
+```
+
+安装自检同样走这套默认值（`DSH_HOME` / `DSH_PROFILE`），不传参也能跑：
+
+```bash
+node "$PLUGIN/scripts/verify-install.mjs"
 ```
 
 不需要改 profile 的 `cordis.patch.yml`：`id: clock` 这一行由包自带的 `cordis.patch.yml` 提供。要调参或停用，再按 id 定向覆盖。
@@ -104,9 +131,11 @@ node test/plugin.test.mjs      # 9 项：注册、注入、降级、工具输出
 
 ## 回滚
 
+路径同样由 `DSH_HOME` 推导（未设置时默认 `~/.dsh`）。
+
 1. 恢复 `package.json` / `pnpm-lock.yaml` 的备份（若有）；
-2. `pnpm --dir "D:\dsh-home\profiles\desktop" remove dsh-plugin-clock`；
-3. 删除 `D:\dsh-home\plugins-local\dsh-plugin-clock`；
+2. `pnpm --dir "$DSH_HOME/profiles/desktop" remove dsh-plugin-clock`；
+3. 删除 `$DSH_HOME/plugins-local/dsh-plugin-clock`；
 4. 重启 DSH Desktop。
 
 只想临时关掉的话，在 profile `cordis.patch.yml` 写 `- id: clock` + `disabled: true` 即可，不必卸载。
@@ -126,7 +155,7 @@ node test/plugin.test.mjs      # 9 项：注册、注入、降级、工具输出
 安装备注：
 
 - 系统 `pnpm 10.33.1` 与 profile 的 store（`v11`）不匹配，`pnpm add` 被 `ERR_PNPM_UNEXPECTED_STORE` 拒绝；
-  改用 DSH 自带的 `pnpm 11.28.5`（`D:\dsh-home\dsh-runtimes\dsh-next-primary-runtime\dependencies\pnpm\bin\pnpm.mjs`，用自带 node 执行）后安装成功。
+  改用 DSH 自带的 `pnpm 11.28.5`（本机路径，仅作记录：`D:\dsh-home\dsh-runtimes\dsh-next-primary-runtime\dependencies\pnpm\bin\pnpm.mjs`，用自带 node 执行）后安装成功。
 - 安装前已备份：`package.json.bak-clock-<时间戳>`、`pnpm-lock.yaml.bak-clock-<时间戳>`。
 - 安装后 `pnpm` 报告 `Packages: +1 -15`（清理了 15 个不在清单里的残留包）；其余 4 个插件包仍可正常解析。
 
