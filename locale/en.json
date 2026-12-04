@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Clock / Time awareness",
+    "description": "Give the model a real sense of elapsed time: a [clock] note after slow steps plus a clock tool for the exact local time, timezone and durations."
+  }
+}
