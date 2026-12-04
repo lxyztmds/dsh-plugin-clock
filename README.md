@@ -1,5 +1,7 @@
 # dsh-plugin-clock
 
+[![test](https://github.com/lxyztmds/dsh-plugin-clock/actions/workflows/test.yml/badge.svg)](https://github.com/lxyztmds/dsh-plugin-clock/actions/workflows/test.yml)
+
 给 DeepSeek Harness 的模型一份**真实的时间流动感**：它不只是知道"现在是几点"，还知道"刚才那一步其实花了 2 分 18 秒"。
 
 ## 它补的是哪一块
