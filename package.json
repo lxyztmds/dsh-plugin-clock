@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-clock",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "真实时间感知：每步耗时提示 + clock 工具，让模型知道时间真的过去了。",
   "author": "lxyztmds",
   "repository": {

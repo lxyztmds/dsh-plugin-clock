@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 — 2026-12-04
 
 - 安装 / 回滚 / 自检文档改为从 `DSH_HOME`（缺省 `~/.dsh`）与 `DSH_PROFILE` 推导，不再写死本机路径。
 - `scripts/verify-install.mjs` 默认使用 `$DSH_HOME/profiles/$DSH_PROFILE`，仍可用参数覆盖。
